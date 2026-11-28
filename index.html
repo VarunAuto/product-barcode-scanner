@@ -564,108 +564,74 @@ async function changeZoom(value) {
 async function startScanner() {
 
   if (!scanner) {
-
-    updateStatus(
-      "Scanner not initialized. Refresh the page.",
-      "error"
-    );
-
+    updateStatus("Scanner not initialized.", "error");
     return;
   }
 
   if (scannerRunning) return;
 
-
   document.getElementById("startBtn").disabled = true;
 
-  updateStatus("Checking available cameras...");
-
+  updateStatus("Searching for rear camera...");
 
   try {
 
     const cameras = await Html5Qrcode.getCameras();
 
-
     if (!cameras || cameras.length === 0) {
-
       throw new Error("No cameras detected.");
-
     }
 
+    console.log("Available cameras:", cameras);
 
-    // Select rear camera
-
+    // Find rear camera using camera labels
     let selectedCamera = cameras.find(camera =>
-      /back|rear|environment|world/i.test(camera.label)
+      /back|rear|environment|world|main|0, facing back/i.test(camera.label)
     );
 
-
-    // Fallback camera selection
-
+    // If no rear camera is identified, do not silently select the front camera
     if (!selectedCamera) {
 
-      selectedCamera = cameras[cameras.length - 1];
+      updateStatus(
+        "Rear camera not identified. Available cameras: " +
+        cameras.map(camera => camera.label || camera.id).join(" | "),
+        "error"
+      );
 
+      document.getElementById("startBtn").disabled = false;
+      return;
     }
 
-
     updateStatus(
-      "Starting camera: " +
-      (selectedCamera.label || "Selected camera")
+      "Starting rear camera: " + selectedCamera.label
     );
-
-
-    // Start camera
 
     await scanner.start(
-
       selectedCamera.id,
-
       {
-
         fps: 15,
-
         disableFlip: false,
-
         videoConstraints: {
-
-          width: {
-            ideal: 1920
-          },
-
-          height: {
-            ideal: 1080
-          }
-
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
         }
-
       },
-
       onScanSuccess,
-
       function(errorMessage) {
-        // Ignore normal unsuccessful frame reads.
+        // Ignore unsuccessful frame reads
       }
-
     );
-
 
     scannerRunning = true;
 
-
     document.getElementById("stopBtn").disabled = false;
-
-
-    // Initialize zoom after camera starts
 
     await initializeZoom();
 
-
     updateStatus(
-      "Camera started. Point it at a QR code.",
+      "Rear camera started successfully.",
       "success"
     );
-
 
   } catch (error) {
 
@@ -679,7 +645,6 @@ async function startScanner() {
     );
 
   }
-
 }
 
 
