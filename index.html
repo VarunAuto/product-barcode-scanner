@@ -214,27 +214,18 @@ if (!connected) {
 // ======================================
 
 const formats = [
-
   Html5QrcodeSupportedFormats.QR_CODE,
-
+  Html5QrcodeSupportedFormats.DATA_MATRIX,
   Html5QrcodeSupportedFormats.CODE_128,
-
   Html5QrcodeSupportedFormats.CODE_39,
-
   Html5QrcodeSupportedFormats.CODE_93,
-
   Html5QrcodeSupportedFormats.EAN_13,
-
   Html5QrcodeSupportedFormats.EAN_8,
-
   Html5QrcodeSupportedFormats.UPC_A,
-
   Html5QrcodeSupportedFormats.UPC_E,
-
   Html5QrcodeSupportedFormats.ITF,
-
-  Html5QrcodeSupportedFormats.CODABAR
-
+  Html5QrcodeSupportedFormats.CODABAR,
+  Html5QrcodeSupportedFormats.PDF_417
 ];
 
 
@@ -262,30 +253,18 @@ let awaitingSave = false;
 function startScanner() {
 
   if (!connected) {
-
-    updateStatus(
-      "Open this page from the Apps Script application.",
-      "error"
-    );
-
+    updateStatus("Connection unavailable.", "error");
     return;
-
   }
 
   if (scannerRunning) return;
 
   if (!window.Html5Qrcode) {
-
-    updateStatus(
-      "Scanner library failed to load. Check internet connection.",
-      "error"
-    );
-
+    updateStatus("Scanner library not loaded.", "error");
     return;
-
   }
 
-  updateStatus("Requesting camera permission...", "info");
+  updateStatus("Starting camera scanner...", "info");
 
   document.getElementById("startBtn").disabled = true;
 
@@ -294,21 +273,12 @@ function startScanner() {
     { facingMode: "environment" },
 
     {
+      fps: 15,
+      aspectRatio: 1.333333,
+      disableFlip: false
 
-      fps: 10,
-
-      qrbox: function(width, height) {
-
-        return {
-
-          width: Math.floor(width * 0.85),
-
-          height: Math.floor(height * 0.45)
-
-        };
-
-      }
-
+      // qrbox deliberately removed.
+      // The entire camera frame will be scanned.
     },
 
     function(decodedText, decodedResult) {
@@ -341,7 +311,7 @@ function startScanner() {
 
     function(errorMessage) {
 
-      // Ignore normal decoding failures.
+      // Normal decoding failures are ignored.
 
     }
 
@@ -354,7 +324,7 @@ function startScanner() {
     document.getElementById("startBtn").disabled = true;
 
     updateStatus(
-      "Camera active. Point it at a product code.",
+      "Camera active. Scan a QR code or barcode.",
       "success"
     );
 
@@ -366,32 +336,29 @@ function startScanner() {
 
     document.getElementById("startBtn").disabled = false;
 
-    let message = error.message || String(error);
-
-    if (error.name === "NotAllowedError") {
-
-      message =
-        "Camera permission denied. Allow camera access for GitHub Pages in Chrome.";
-
-    }
-
-    else if (error.name === "NotFoundError") {
-
-      message = "No camera detected.";
-
-    }
-
-    else if (error.name === "NotReadableError") {
-
-      message = "Camera is already being used by another application.";
-
-    }
-
-    updateStatus("Camera Error: " + message, "error");
+    updateStatus(
+      "Camera error: " + error.message,
+      "error"
+    );
 
   });
 
 }
+
+  if (scannerRunning) return;
+
+  if (!window.Html5Qrcode) {
+
+    updateStatus(
+      "Scanner library failed to load. Check internet connection.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  
 
 
 // ======================================
