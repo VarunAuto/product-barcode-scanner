@@ -12,13 +12,14 @@
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
   <style>
+
     * {
       box-sizing: border-box;
     }
 
     body {
       margin: 0;
-      padding: 20px;
+      padding: 18px;
       font-family: Arial, sans-serif;
       background: #f1f3f4;
       color: #202124;
@@ -27,7 +28,7 @@
     .container {
       max-width: 500px;
       margin: auto;
-      padding: 22px;
+      padding: 20px;
       background: white;
       border-radius: 12px;
       box-shadow: 0 3px 15px rgba(0,0,0,0.10);
@@ -36,12 +37,11 @@
     h2 {
       text-align: center;
       margin-top: 0;
-      margin-bottom: 20px;
     }
 
     #connectionStatus {
       padding: 11px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
       border-radius: 7px;
       text-align: center;
       font-size: 13px;
@@ -56,6 +56,27 @@
       border-radius: 8px;
     }
 
+    #zoomControl {
+      display: none;
+      margin-top: 18px;
+      padding: 14px;
+      background: #f8f9fa;
+      border-radius: 8px;
+    }
+
+    #zoomSlider {
+      width: 100%;
+      margin-top: 12px;
+      cursor: pointer;
+    }
+
+    .zoom-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: bold;
+    }
+
     .buttons {
       display: flex;
       flex-wrap: wrap;
@@ -65,7 +86,7 @@
 
     button {
       flex: 1;
-      min-width: 100px;
+      min-width: 95px;
       padding: 13px 8px;
       border: none;
       border-radius: 7px;
@@ -141,6 +162,7 @@
     }
 
   </style>
+
 </head>
 
 <body>
@@ -149,15 +171,51 @@
 
   <h2>Product QR Scanner</h2>
 
-  <!-- Connection Information -->
+  <!-- Connection Status -->
+
   <div id="connectionStatus">
     Checking connection...
   </div>
 
+
   <!-- Camera Display -->
+
   <div id="reader"></div>
 
-  <!-- Controls -->
+
+  <!-- Zoom Control -->
+
+  <div id="zoomControl">
+
+    <div class="zoom-heading">
+
+      <label for="zoomSlider">
+        Camera Zoom
+      </label>
+
+      <span id="zoomValue">1.0x</span>
+
+    </div>
+
+    <input
+      type="range"
+      id="zoomSlider"
+      min="1"
+      max="4"
+      step="0.1"
+      value="1"
+      oninput="changeZoom(this.value)"
+    >
+
+    <p style="font-size:12px;color:#666;margin-bottom:0;">
+      Adjust zoom to scan smaller QR codes. Availability depends on your camera.
+    </p>
+
+  </div>
+
+
+  <!-- Buttons -->
+
   <div class="buttons">
 
     <button
@@ -182,7 +240,9 @@
 
   </div>
 
+
   <!-- Scan Result -->
+
   <div class="result">
 
     <p><strong>Product QR Code:</strong></p>
@@ -205,13 +265,16 @@
 
   </div>
 
+
   <!-- Status -->
+
   <div id="status">
-    Ready to initialize scanner.
+    Initializing scanner...
   </div>
 
+
   <p class="small">
-    Allow camera permission when requested by Chrome.
+    Allow camera permission when Chrome requests it.
   </p>
 
 </div>
@@ -247,8 +310,6 @@ try {
 
 }
 
-
-// Check whether opened from Apps Script
 
 const connected = !!(
   window.opener &&
@@ -297,6 +358,12 @@ let awaitingSave = false;
 
 let lastScannedCode = "";
 
+let zoomFeature = null;
+
+let minimumZoom = 1;
+
+let maximumZoom = 1;
+
 
 // ==================================================
 // 3. STATUS FUNCTION
@@ -322,7 +389,7 @@ function initializeScanner() {
   if (typeof Html5Qrcode === "undefined") {
 
     updateStatus(
-      "Scanner library failed to load. Check your internet connection.",
+      "Scanner library failed to load. Check internet connection.",
       "error"
     );
 
@@ -334,7 +401,7 @@ function initializeScanner() {
   if (typeof Html5QrcodeSupportedFormats === "undefined") {
 
     updateStatus(
-      "QR format library is unavailable.",
+      "QR format library unavailable.",
       "error"
     );
 
@@ -346,8 +413,11 @@ function initializeScanner() {
   try {
 
     scanner = new Html5Qrcode(
+
       "reader",
+
       {
+
         formatsToSupport: [
           Html5QrcodeSupportedFormats.QR_CODE
         ],
@@ -357,7 +427,9 @@ function initializeScanner() {
         experimentalFeatures: {
           useBarCodeDetectorIfSupported: false
         }
+
       }
+
     );
 
     updateStatus(
@@ -380,7 +452,113 @@ function initializeScanner() {
 
 
 // ==================================================
-// 5. START CAMERA
+// 5. CAMERA ZOOM INITIALIZATION
+// ==================================================
+
+async function initializeZoom() {
+
+  try {
+
+    const capabilities =
+      scanner.getRunningTrackCameraCapabilities();
+
+    zoomFeature = capabilities.zoomFeature();
+
+    if (!zoomFeature || !zoomFeature.isSupported()) {
+
+      document.getElementById("zoomControl").style.display =
+        "none";
+
+      updateStatus(
+        "Camera started. Hardware zoom is not supported on this device.",
+        "success"
+      );
+
+      return;
+    }
+
+
+    minimumZoom = zoomFeature.min();
+
+    maximumZoom = zoomFeature.max();
+
+
+    const slider =
+      document.getElementById("zoomSlider");
+
+    slider.min = minimumZoom;
+
+    slider.max = maximumZoom;
+
+    slider.step = zoomFeature.step() || 0.1;
+
+
+    const initialZoom = Math.min(
+      maximumZoom,
+      Math.max(minimumZoom, 2)
+    );
+
+
+    slider.value = initialZoom;
+
+
+    await zoomFeature.apply(initialZoom);
+
+
+    document.getElementById("zoomValue").textContent =
+      initialZoom.toFixed(1) + "x";
+
+
+    document.getElementById("zoomControl").style.display =
+      "block";
+
+
+    updateStatus(
+      "Camera ready. Zoom is available.",
+      "success"
+    );
+
+  } catch (error) {
+
+    console.log("Zoom initialization error:", error);
+
+    document.getElementById("zoomControl").style.display =
+      "none";
+
+  }
+
+}
+
+
+// ==================================================
+// 6. CHANGE CAMERA ZOOM
+// ==================================================
+
+async function changeZoom(value) {
+
+  if (!zoomFeature) return;
+
+  try {
+
+    await zoomFeature.apply(Number(value));
+
+    document.getElementById("zoomValue").textContent =
+      Number(value).toFixed(1) + "x";
+
+  } catch (error) {
+
+    updateStatus(
+      "Unable to adjust zoom: " + error.message,
+      "error"
+    );
+
+  }
+
+}
+
+
+// ==================================================
+// 7. START CAMERA
 // ==================================================
 
 async function startScanner() {
@@ -388,7 +566,7 @@ async function startScanner() {
   if (!scanner) {
 
     updateStatus(
-      "Scanner is not initialized. Refresh the page.",
+      "Scanner not initialized. Refresh the page.",
       "error"
     );
 
@@ -397,15 +575,16 @@ async function startScanner() {
 
   if (scannerRunning) return;
 
+
   document.getElementById("startBtn").disabled = true;
 
   updateStatus("Checking available cameras...");
 
+
   try {
 
-    // Get all available cameras
-
     const cameras = await Html5Qrcode.getCameras();
+
 
     if (!cameras || cameras.length === 0) {
 
@@ -413,13 +592,15 @@ async function startScanner() {
 
     }
 
+
     // Select rear camera
 
     let selectedCamera = cameras.find(camera =>
       /back|rear|environment|world/i.test(camera.label)
     );
 
-    // Fallback if camera label is unavailable
+
+    // Fallback camera selection
 
     if (!selectedCamera) {
 
@@ -427,27 +608,43 @@ async function startScanner() {
 
     }
 
+
     updateStatus(
       "Starting camera: " +
       (selectedCamera.label || "Selected camera")
     );
 
 
-    // Start QR scanning
+    // Start camera
 
     await scanner.start(
 
       selectedCamera.id,
 
       {
-        fps: 10,
-        disableFlip: false
+
+        fps: 15,
+
+        disableFlip: false,
+
+        videoConstraints: {
+
+          width: {
+            ideal: 1920
+          },
+
+          height: {
+            ideal: 1080
+          }
+
+        }
+
       },
 
       onScanSuccess,
 
       function(errorMessage) {
-        // Ignore unsuccessful frame reads.
+        // Ignore normal unsuccessful frame reads.
       }
 
     );
@@ -455,7 +652,14 @@ async function startScanner() {
 
     scannerRunning = true;
 
+
     document.getElementById("stopBtn").disabled = false;
+
+
+    // Initialize zoom after camera starts
+
+    await initializeZoom();
+
 
     updateStatus(
       "Camera started. Point it at a QR code.",
@@ -480,7 +684,7 @@ async function startScanner() {
 
 
 // ==================================================
-// 6. QR SCAN SUCCESS
+// 8. QR DETECTION
 // ==================================================
 
 async function onScanSuccess(decodedText, decodedResult) {
@@ -492,8 +696,6 @@ async function onScanSuccess(decodedText, decodedResult) {
   lastScannedCode = decodedText;
 
 
-  // Display scanned QR code
-
   document.getElementById("productCode").textContent =
     decodedText;
 
@@ -501,35 +703,29 @@ async function onScanSuccess(decodedText, decodedResult) {
     "QR_CODE";
 
 
-  // Pause scanner after successful detection
-
   try {
 
     await scanner.pause(true);
 
   } catch (error) {
 
-    console.log("Scanner pause error:", error);
+    console.log("Pause error:", error);
 
   }
 
 
-  // If connected to Apps Script
-
   if (connected) {
 
     updateStatus(
-      "QR detected. Sending data to main application..."
+      "QR detected. Sending to main application..."
     );
 
     sendToParent(decodedText, "QR_CODE");
 
   } else {
 
-    // Standalone testing mode
-
     updateStatus(
-      "QR detected successfully! Not saved to Google Sheets in standalone mode.",
+      "QR detected successfully. Standalone mode: not saved to Google Sheets.",
       "success"
     );
 
@@ -541,7 +737,7 @@ async function onScanSuccess(decodedText, decodedResult) {
 
 
 // ==================================================
-// 7. SEND DATA TO APPS SCRIPT
+// 9. SEND DATA TO APPS SCRIPT
 // ==================================================
 
 function sendToParent(code, format) {
@@ -587,18 +783,14 @@ function sendToParent(code, format) {
 
 
 // ==================================================
-// 8. RECEIVE SAVE RESPONSE FROM APPS SCRIPT
+// 10. RECEIVE RESPONSE FROM APPS SCRIPT
 // ==================================================
 
 window.addEventListener("message", function(event) {
 
   if (!connected) return;
 
-  // Verify sender origin
-
   if (event.origin !== validParentOrigin) return;
-
-  // Verify sender window
 
   if (event.source !== window.opener) return;
 
@@ -608,6 +800,7 @@ window.addEventListener("message", function(event) {
   ) {
     return;
   }
+
 
   const result = event.data;
 
@@ -635,7 +828,7 @@ window.addEventListener("message", function(event) {
 
 
 // ==================================================
-// 9. SCAN NEXT QR CODE
+// 11. SCAN NEXT QR CODE
 // ==================================================
 
 async function scanNext() {
@@ -688,7 +881,7 @@ async function scanNext() {
 
 
 // ==================================================
-// 10. STOP CAMERA
+// 12. STOP CAMERA
 // ==================================================
 
 async function stopScanner() {
@@ -703,12 +896,17 @@ async function stopScanner() {
 
     awaitingSave = false;
 
+    zoomFeature = null;
+
 
     document.getElementById("startBtn").disabled = false;
 
     document.getElementById("stopBtn").disabled = true;
 
     document.getElementById("nextBtn").disabled = true;
+
+    document.getElementById("zoomControl").style.display =
+      "none";
 
 
     updateStatus(
@@ -728,7 +926,7 @@ async function stopScanner() {
 
 
 // ==================================================
-// 11. INITIALIZE PAGE
+// 13. PAGE INITIALIZATION
 // ==================================================
 
 initializeScanner();
