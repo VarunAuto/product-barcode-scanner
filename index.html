@@ -3,19 +3,14 @@
 <html lang="en">
 
 <head>
-
   <meta charset="UTF-8">
-
-  <meta name="viewport"
-        content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <title>Product Camera Scanner</title>
 
-  <!-- QR and Barcode Library -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8"></script>
 
   <style>
-
     * {
       box-sizing: border-box;
     }
@@ -45,7 +40,12 @@
       width: 100%;
       margin: 20px auto;
       overflow: hidden;
+      border: 3px solid #1769aa;
       border-radius: 10px;
+    }
+
+    #reader video {
+      object-fit: cover;
     }
 
     button {
@@ -106,9 +106,7 @@
       color: #777;
       font-size: 12px;
     }
-
   </style>
-
 </head>
 
 <body>
@@ -149,12 +147,10 @@
   </div>
 
   <p class="small">
-    Scanned product codes will be sent to your
-    Google Sheets application.
+    Scanned product codes will be sent to Google Sheets.
   </p>
 
 </div>
-
 
 <script>
 
@@ -169,7 +165,6 @@ const parentOrigin = params.get("parentOrigin");
 let validParentOrigin = "";
 
 try {
-
   const parsedOrigin = new URL(parentOrigin);
 
   if (parsedOrigin.protocol === "https:") {
@@ -177,18 +172,11 @@ try {
   }
 
 } catch (error) {
-
   validParentOrigin = "";
-
 }
 
-let connected = false;
+let connected = !!(window.opener && validParentOrigin);
 
-if (window.opener && validParentOrigin) {
-
-  connected = true;
-
-}
 
 function updateStatus(message, type) {
 
@@ -198,6 +186,7 @@ function updateStatus(message, type) {
   status.className = type || "info";
 
 }
+
 
 if (!connected) {
 
@@ -214,6 +203,7 @@ if (!connected) {
 // ======================================
 
 const formats = [
+
   Html5QrcodeSupportedFormats.QR_CODE,
   Html5QrcodeSupportedFormats.DATA_MATRIX,
   Html5QrcodeSupportedFormats.CODE_128,
@@ -226,6 +216,7 @@ const formats = [
   Html5QrcodeSupportedFormats.ITF,
   Html5QrcodeSupportedFormats.CODABAR,
   Html5QrcodeSupportedFormats.PDF_417
+
 ];
 
 
@@ -234,15 +225,11 @@ const formats = [
 // ======================================
 
 const scanner = new Html5Qrcode("reader", {
-
   formatsToSupport: formats,
-
   verbose: false
-
 });
 
 let scannerRunning = false;
-
 let awaitingSave = false;
 
 
@@ -264,7 +251,7 @@ function startScanner() {
     return;
   }
 
-  updateStatus("Starting camera scanner...", "info");
+  updateStatus("Requesting camera access...", "info");
 
   document.getElementById("startBtn").disabled = true;
 
@@ -274,11 +261,7 @@ function startScanner() {
 
     {
       fps: 15,
-      aspectRatio: 1.333333,
       disableFlip: false
-
-      // qrbox deliberately removed.
-      // The entire camera frame will be scanned.
     },
 
     function(decodedText, decodedResult) {
@@ -345,21 +328,6 @@ function startScanner() {
 
 }
 
-  if (scannerRunning) return;
-
-  if (!window.Html5Qrcode) {
-
-    updateStatus(
-      "Scanner library failed to load. Check internet connection.",
-      "error"
-    );
-
-    return;
-
-  }
-
-  
-
 
 // ======================================
 // 5. SEND SCANNED DATA TO APPS SCRIPT
@@ -372,7 +340,7 @@ function sendToParent(code, format) {
     awaitingSave = false;
 
     updateStatus(
-      "Unable to connect to the main application.",
+      "Unable to connect to main application.",
       "error"
     );
 
@@ -383,13 +351,9 @@ function sendToParent(code, format) {
   window.opener.postMessage(
 
     {
-
       type: "PRODUCT_SCAN",
-
       code: code,
-
       format: format
-
     },
 
     validParentOrigin
@@ -412,8 +376,6 @@ window.addEventListener("message", function(event) {
   if (!event.data ||
       event.data.type !== "SCAN_SAVE_RESULT") return;
 
-  awaitingSave = true;
-
   if (event.data.success) {
 
     updateStatus(
@@ -426,7 +388,7 @@ window.addEventListener("message", function(event) {
   else if (event.data.duplicate) {
 
     updateStatus(
-      "Duplicate product code. This code was already recorded.",
+      "Duplicate product code. Already recorded.",
       "error"
     );
 
@@ -435,7 +397,8 @@ window.addEventListener("message", function(event) {
   else {
 
     updateStatus(
-      "Save failed: " + (event.data.message || "Unknown error"),
+      "Save failed: " +
+      (event.data.message || "Unknown error"),
       "error"
     );
 
