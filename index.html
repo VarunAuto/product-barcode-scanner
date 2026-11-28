@@ -1,12 +1,14 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Product QR & Barcode Scanner</title>
 
-  <!-- QR and Barcode Scanner Library -->
+  <title>Product QR Scanner</title>
+
+  <!-- QR Scanner Library -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
   <style>
@@ -15,33 +17,34 @@
     }
 
     body {
-      font-family: Arial, sans-serif;
-      background: #f2f4f7;
       margin: 0;
       padding: 20px;
+      font-family: Arial, sans-serif;
+      background: #f1f3f4;
       color: #202124;
     }
 
     .container {
       max-width: 500px;
       margin: auto;
+      padding: 22px;
       background: white;
-      padding: 20px;
       border-radius: 12px;
-      box-shadow: 0 3px 12px rgba(0,0,0,0.1);
+      box-shadow: 0 3px 15px rgba(0,0,0,0.10);
     }
 
     h2 {
       text-align: center;
       margin-top: 0;
+      margin-bottom: 20px;
     }
 
     #connectionStatus {
-      padding: 10px;
-      border-radius: 6px;
-      margin-bottom: 15px;
-      font-size: 13px;
+      padding: 11px;
+      margin-bottom: 18px;
+      border-radius: 7px;
       text-align: center;
+      font-size: 13px;
       background: #fff3cd;
       color: #856404;
     }
@@ -56,19 +59,19 @@
     .buttons {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 15px;
+      gap: 9px;
+      margin-top: 18px;
     }
 
     button {
       flex: 1;
-      min-width: 110px;
-      padding: 13px 10px;
+      min-width: 100px;
+      padding: 13px 8px;
       border: none;
       border-radius: 7px;
-      cursor: pointer;
       font-size: 14px;
       font-weight: bold;
+      cursor: pointer;
     }
 
     #startBtn {
@@ -87,7 +90,7 @@
     }
 
     button:disabled {
-      background: #bdbdbd !important;
+      background: #bdc1c6 !important;
       cursor: not-allowed;
     }
 
@@ -96,17 +99,24 @@
       padding: 15px;
       background: #f8f9fa;
       border-radius: 8px;
-      overflow-wrap: anywhere;
     }
 
     .result p {
       margin: 8px 0;
+      overflow-wrap: anywhere;
+    }
+
+    .result-value {
+      font-size: 15px;
+      font-weight: bold;
+      color: #1967d2;
+      overflow-wrap: anywhere;
     }
 
     #status {
-      margin-top: 15px;
+      margin-top: 16px;
       padding: 12px;
-      border-radius: 6px;
+      border-radius: 7px;
       background: #e8f0fe;
       color: #174ea6;
       font-size: 14px;
@@ -124,11 +134,12 @@
     }
 
     .small {
-      font-size: 12px;
-      color: #666;
-      margin-top: 15px;
+      margin-top: 18px;
       text-align: center;
+      font-size: 12px;
+      color: #777;
     }
+
   </style>
 </head>
 
@@ -136,437 +147,591 @@
 
 <div class="container">
 
-  <h2>Product Scanner</h2>
+  <h2>Product QR Scanner</h2>
 
+  <!-- Connection Information -->
   <div id="connectionStatus">
     Checking connection...
   </div>
 
+  <!-- Camera Display -->
   <div id="reader"></div>
 
+  <!-- Controls -->
   <div class="buttons">
-    <button id="startBtn" onclick="startScanner()">Start Camera</button>
-    <button id="nextBtn" onclick="scanNext()" disabled>Scan Next</button>
-    <button id="stopBtn" onclick="stopScanner()" disabled>Stop Camera</button>
+
+    <button
+      id="startBtn"
+      onclick="startScanner()">
+      Start Camera
+    </button>
+
+    <button
+      id="nextBtn"
+      onclick="scanNext()"
+      disabled>
+      Scan Next
+    </button>
+
+    <button
+      id="stopBtn"
+      onclick="stopScanner()"
+      disabled>
+      Stop Camera
+    </button>
+
   </div>
 
+  <!-- Scan Result -->
   <div class="result">
-    <p><strong>Product Code:</strong></p>
-    <p id="productCode">Not scanned</p>
 
-    <p><strong>Barcode Format:</strong></p>
-    <p id="productFormat">Not available</p>
+    <p><strong>Product QR Code:</strong></p>
 
-    <p><strong>Scan Mode:</strong></p>
-    <p id="scanMode">Checking...</p>
+    <p id="productCode" class="result-value">
+      Not scanned
+    </p>
+
+    <p><strong>Format:</strong></p>
+
+    <p id="productFormat">
+      Not available
+    </p>
+
+    <p><strong>Mode:</strong></p>
+
+    <p id="scanMode">
+      Checking...
+    </p>
+
   </div>
 
-  <div id="status">Ready to start.</div>
+  <!-- Status -->
+  <div id="status">
+    Ready to initialize scanner.
+  </div>
 
   <p class="small">
-    Allow camera permission when your browser requests it.
+    Allow camera permission when requested by Chrome.
   </p>
 
 </div>
 
+
 <script>
-  // --------------------------------------------------
-  // 1. CONNECTION SETUP
-  // --------------------------------------------------
 
-  const params = new URLSearchParams(window.location.search);
-  const parentOriginParam = params.get("parentOrigin");
+// ==================================================
+// 1. CONNECTION CONFIGURATION
+// ==================================================
 
-  let validParentOrigin = "";
+const params = new URLSearchParams(window.location.search);
 
-  try {
-    if (parentOriginParam) {
-      const parsed = new URL(parentOriginParam);
+const parentOriginParam = params.get("parentOrigin");
 
-      if (parsed.protocol === "https:") {
-        validParentOrigin = parsed.origin;
-      }
+let validParentOrigin = "";
+
+try {
+
+  if (parentOriginParam) {
+
+    const parsed = new URL(parentOriginParam);
+
+    if (parsed.protocol === "https:") {
+      validParentOrigin = parsed.origin;
     }
-  } catch (error) {
-    validParentOrigin = "";
+
   }
 
-  const connected = !!(
-    window.opener &&
-    !window.opener.closed &&
-    validParentOrigin
-  );
+} catch (error) {
 
-  const connectionStatus = document.getElementById("connectionStatus");
-  const scanMode = document.getElementById("scanMode");
+  validParentOrigin = "";
 
-  if (connected) {
-    connectionStatus.textContent = "Connected to the main application";
-    connectionStatus.className = "success";
-    scanMode.textContent = "Apps Script connected";
-  } else {
-    connectionStatus.textContent =
-      "Standalone testing mode — no Apps Script connection";
-    scanMode.textContent = "Standalone camera test";
-  }
+}
 
 
-  // --------------------------------------------------
-  // 2. SCANNER VARIABLES
-  // --------------------------------------------------
+// Check whether opened from Apps Script
 
-  let scanner = null;
-  let scannerRunning = false;
-  let awaitingSave = false;
-  let lastScannedCode = "";
-  let lastScannedFormat = "";
+const connected = !!(
+  window.opener &&
+  !window.opener.closed &&
+  validParentOrigin
+);
 
 
-  // --------------------------------------------------
-  // 3. STATUS FUNCTION
-  // --------------------------------------------------
+const connectionStatus =
+  document.getElementById("connectionStatus");
 
-  function updateStatus(message, type = "") {
-    const status = document.getElementById("status");
-
-    status.textContent = message;
-    status.className = type;
-  }
+const scanMode =
+  document.getElementById("scanMode");
 
 
-  // --------------------------------------------------
-  // 4. CHECK SCANNER LIBRARY AND INITIALIZE
-  // --------------------------------------------------
+if (connected) {
 
-  function initializeScanner() {
+  connectionStatus.textContent =
+    "Connected to Main Application";
 
-    if (typeof Html5Qrcode === "undefined") {
-      updateStatus(
-        "Scanner library failed to load. Check your internet connection or CDN access.",
-        "error"
-      );
+  connectionStatus.className = "success";
 
-      document.getElementById("startBtn").disabled = true;
-      return;
-    }
+  scanMode.textContent =
+    "Apps Script Connected";
 
-    if (
-      typeof Html5QrcodeSupportedFormats === "undefined"
-    ) {
-      updateStatus(
-        "Scanner format library is unavailable.",
-        "error"
-      );
+} else {
 
-      document.getElementById("startBtn").disabled = true;
-      return;
-    }
+  connectionStatus.textContent =
+    "Standalone Testing Mode";
 
-    const formats = [
-      Html5QrcodeSupportedFormats.QR_CODE,
-      Html5QrcodeSupportedFormats.CODE_128,
-      Html5QrcodeSupportedFormats.CODE_39,
-      Html5QrcodeSupportedFormats.CODE_93,
-      Html5QrcodeSupportedFormats.EAN_13,
-      Html5QrcodeSupportedFormats.EAN_8,
-      Html5QrcodeSupportedFormats.UPC_A,
-      Html5QrcodeSupportedFormats.UPC_E,
-      Html5QrcodeSupportedFormats.ITF,
-      Html5QrcodeSupportedFormats.CODABAR
-    ].filter(format => format !== undefined);
+  scanMode.textContent =
+    "Local Camera Testing";
 
-    try {
-      scanner = new Html5Qrcode("reader", {
-        formatsToSupport: formats,
-        verbose: false
-      });
-
-      updateStatus("Scanner library loaded successfully.", "success");
-
-    } catch (error) {
-      updateStatus(
-        "Scanner initialization failed: " + error.message,
-        "error"
-      );
-
-      document.getElementById("startBtn").disabled = true;
-    }
-  }
+}
 
 
-  // --------------------------------------------------
-  // 5. START CAMERA
-  // --------------------------------------------------
+// ==================================================
+// 2. GLOBAL VARIABLES
+// ==================================================
 
-  async function startScanner() {
+let scanner = null;
 
-    if (!scanner) {
-      updateStatus("Scanner is not initialized. Refresh the page.", "error");
-      return;
-    }
+let scannerRunning = false;
 
-    if (scannerRunning) {
-      updateStatus("Camera is already running.");
-      return;
-    }
+let awaitingSave = false;
+
+let lastScannedCode = "";
+
+
+// ==================================================
+// 3. STATUS FUNCTION
+// ==================================================
+
+function updateStatus(message, type = "") {
+
+  const status = document.getElementById("status");
+
+  status.textContent = message;
+
+  status.className = type;
+
+}
+
+
+// ==================================================
+// 4. INITIALIZE QR SCANNER
+// ==================================================
+
+function initializeScanner() {
+
+  if (typeof Html5Qrcode === "undefined") {
+
+    updateStatus(
+      "Scanner library failed to load. Check your internet connection.",
+      "error"
+    );
 
     document.getElementById("startBtn").disabled = true;
-    updateStatus("Requesting camera permission...");
 
-    try {
+    return;
+  }
 
-      await scanner.start(
-        { facingMode: "environment" },
+  if (typeof Html5QrcodeSupportedFormats === "undefined") {
 
-        {
-          fps: 10,
-          disableFlip: false,
-          qrbox: function(viewfinderWidth, viewfinderHeight) {
-            const size = Math.min(
-              viewfinderWidth,
-              viewfinderHeight,
-              280
-            );
+    updateStatus(
+      "QR format library is unavailable.",
+      "error"
+    );
 
-            return {
-              width: size,
-              height: size
-            };
-          }
-        },
+    document.getElementById("startBtn").disabled = true;
 
-        onScanSuccess,
+    return;
+  }
 
-        function(errorMessage) {
-          // Normal unsuccessful frame reads are ignored.
+  try {
+
+    scanner = new Html5Qrcode(
+      "reader",
+      {
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.QR_CODE
+        ],
+
+        verbose: false,
+
+        experimentalFeatures: {
+          useBarCodeDetectorIfSupported: false
         }
+      }
+    );
 
-      );
+    updateStatus(
+      "QR scanner initialized successfully.",
+      "success"
+    );
 
-      scannerRunning = true;
+  } catch (error) {
 
-      document.getElementById("stopBtn").disabled = false;
+    updateStatus(
+      "Scanner initialization error: " + error.message,
+      "error"
+    );
 
-      updateStatus("Camera started. Point it at a QR code or barcode.", "success");
+    document.getElementById("startBtn").disabled = true;
 
-    } catch (error) {
+  }
 
-      scannerRunning = false;
+}
 
-      document.getElementById("startBtn").disabled = false;
 
-      updateStatus(
-        "Camera error: " + (error.message || error),
-        "error"
-      );
+// ==================================================
+// 5. START CAMERA
+// ==================================================
+
+async function startScanner() {
+
+  if (!scanner) {
+
+    updateStatus(
+      "Scanner is not initialized. Refresh the page.",
+      "error"
+    );
+
+    return;
+  }
+
+  if (scannerRunning) return;
+
+  document.getElementById("startBtn").disabled = true;
+
+  updateStatus("Checking available cameras...");
+
+  try {
+
+    // Get all available cameras
+
+    const cameras = await Html5Qrcode.getCameras();
+
+    if (!cameras || cameras.length === 0) {
+
+      throw new Error("No cameras detected.");
 
     }
+
+    // Select rear camera
+
+    let selectedCamera = cameras.find(camera =>
+      /back|rear|environment|world/i.test(camera.label)
+    );
+
+    // Fallback if camera label is unavailable
+
+    if (!selectedCamera) {
+
+      selectedCamera = cameras[cameras.length - 1];
+
+    }
+
+    updateStatus(
+      "Starting camera: " +
+      (selectedCamera.label || "Selected camera")
+    );
+
+
+    // Start QR scanning
+
+    await scanner.start(
+
+      selectedCamera.id,
+
+      {
+        fps: 10,
+        disableFlip: false
+      },
+
+      onScanSuccess,
+
+      function(errorMessage) {
+        // Ignore unsuccessful frame reads.
+      }
+
+    );
+
+
+    scannerRunning = true;
+
+    document.getElementById("stopBtn").disabled = false;
+
+    updateStatus(
+      "Camera started. Point it at a QR code.",
+      "success"
+    );
+
+
+  } catch (error) {
+
+    scannerRunning = false;
+
+    document.getElementById("startBtn").disabled = false;
+
+    updateStatus(
+      "Camera error: " + (error.message || error),
+      "error"
+    );
+
+  }
+
+}
+
+
+// ==================================================
+// 6. QR SCAN SUCCESS
+// ==================================================
+
+async function onScanSuccess(decodedText, decodedResult) {
+
+  if (awaitingSave) return;
+
+  awaitingSave = true;
+
+  lastScannedCode = decodedText;
+
+
+  // Display scanned QR code
+
+  document.getElementById("productCode").textContent =
+    decodedText;
+
+  document.getElementById("productFormat").textContent =
+    "QR_CODE";
+
+
+  // Pause scanner after successful detection
+
+  try {
+
+    await scanner.pause(true);
+
+  } catch (error) {
+
+    console.log("Scanner pause error:", error);
+
   }
 
 
-  // --------------------------------------------------
-  // 6. HANDLE SUCCESSFUL SCAN
-  // --------------------------------------------------
+  // If connected to Apps Script
 
-  async function onScanSuccess(decodedText, decodedResult) {
+  if (connected) {
 
-    if (awaitingSave) return;
+    updateStatus(
+      "QR detected. Sending data to main application..."
+    );
 
-    awaitingSave = true;
+    sendToParent(decodedText, "QR_CODE");
 
-    lastScannedCode = decodedText;
+  } else {
 
-    lastScannedFormat =
-      decodedResult &&
-      decodedResult.result &&
-      decodedResult.result.format &&
-      decodedResult.result.format.formatName
-        ? decodedResult.result.format.formatName
-        : "Unknown";
+    // Standalone testing mode
 
-    document.getElementById("productCode").textContent =
-      lastScannedCode;
-
-    document.getElementById("productFormat").textContent =
-      lastScannedFormat;
-
-    try {
-      await scanner.pause(true);
-    } catch (error) {
-      // Continue displaying the result if pause fails.
-    }
-
-    if (connected) {
-
-      updateStatus("Code detected. Sending to main application...");
-
-      sendToParent(
-        lastScannedCode,
-        lastScannedFormat
-      );
-
-    } else {
-
-      updateStatus(
-        "Scan successful! This is standalone mode. No data has been saved to Google Sheets.",
-        "success"
-      );
-
-      document.getElementById("nextBtn").disabled = false;
-    }
-  }
-
-
-  // --------------------------------------------------
-  // 7. SEND SCAN TO APPS SCRIPT PARENT
-  // --------------------------------------------------
-
-  function sendToParent(code, format) {
-
-    if (!connected) {
-      updateStatus(
-        "No Apps Script connection. Scan is available for local testing only.",
-        "error"
-      );
-      document.getElementById("nextBtn").disabled = false;
-      return;
-    }
-
-    try {
-
-      window.opener.postMessage(
-        {
-          type: "PRODUCT_SCAN",
-          code: code,
-          format: format
-        },
-        validParentOrigin
-      );
-
-    } catch (error) {
-
-      updateStatus(
-        "Could not send scan to main application: " + error.message,
-        "error"
-      );
-
-      document.getElementById("nextBtn").disabled = false;
-    }
-  }
-
-
-  // --------------------------------------------------
-  // 8. RECEIVE SAVE RESULT FROM APPS SCRIPT
-  // --------------------------------------------------
-
-  window.addEventListener("message", function(event) {
-
-    if (!connected) return;
-
-    if (event.origin !== validParentOrigin) return;
-
-    if (event.source !== window.opener) return;
-
-    if (!event.data || event.data.type !== "SCAN_SAVE_RESULT") {
-      return;
-    }
-
-    const result = event.data;
-
-    if (result.success) {
-
-      updateStatus(
-        result.message || "Product successfully saved.",
-        "success"
-      );
-
-    } else {
-
-      updateStatus(
-        result.message || "Could not save product.",
-        "error"
-      );
-    }
+    updateStatus(
+      "QR detected successfully! Not saved to Google Sheets in standalone mode.",
+      "success"
+    );
 
     document.getElementById("nextBtn").disabled = false;
 
-  });
+  }
+
+}
 
 
-  // --------------------------------------------------
-  // 9. SCAN NEXT PRODUCT
-  // --------------------------------------------------
+// ==================================================
+// 7. SEND DATA TO APPS SCRIPT
+// ==================================================
 
-  async function scanNext() {
+function sendToParent(code, format) {
 
-    if (!scanner || !scannerRunning) {
-      updateStatus("Start the camera first.", "error");
-      return;
-    }
+  if (!connected) {
 
-    document.getElementById("productCode").textContent = "Not scanned";
-    document.getElementById("productFormat").textContent = "Not available";
+    updateStatus(
+      "Apps Script connection unavailable.",
+      "error"
+    );
+
+    document.getElementById("nextBtn").disabled = false;
+
+    return;
+  }
+
+  try {
+
+    window.opener.postMessage(
+
+      {
+        type: "PRODUCT_SCAN",
+        code: code,
+        format: format
+      },
+
+      validParentOrigin
+
+    );
+
+  } catch (error) {
+
+    updateStatus(
+      "Could not send data: " + error.message,
+      "error"
+    );
+
+    document.getElementById("nextBtn").disabled = false;
+
+  }
+
+}
+
+
+// ==================================================
+// 8. RECEIVE SAVE RESPONSE FROM APPS SCRIPT
+// ==================================================
+
+window.addEventListener("message", function(event) {
+
+  if (!connected) return;
+
+  // Verify sender origin
+
+  if (event.origin !== validParentOrigin) return;
+
+  // Verify sender window
+
+  if (event.source !== window.opener) return;
+
+  if (
+    !event.data ||
+    event.data.type !== "SCAN_SAVE_RESULT"
+  ) {
+    return;
+  }
+
+  const result = event.data;
+
+
+  if (result.success) {
+
+    updateStatus(
+      result.message || "Product successfully saved.",
+      "success"
+    );
+
+  } else {
+
+    updateStatus(
+      result.message || "Unable to save product.",
+      "error"
+    );
+
+  }
+
+
+  document.getElementById("nextBtn").disabled = false;
+
+});
+
+
+// ==================================================
+// 9. SCAN NEXT QR CODE
+// ==================================================
+
+async function scanNext() {
+
+  if (!scanner || !scannerRunning) {
+
+    updateStatus(
+      "Start the camera first.",
+      "error"
+    );
+
+    return;
+  }
+
+
+  document.getElementById("productCode").textContent =
+    "Not scanned";
+
+  document.getElementById("productFormat").textContent =
+    "Not available";
+
+
+  document.getElementById("nextBtn").disabled = true;
+
+
+  lastScannedCode = "";
+
+  awaitingSave = false;
+
+
+  try {
+
+    await scanner.resume();
+
+    updateStatus(
+      "Ready to scan the next QR code.",
+      "success"
+    );
+
+  } catch (error) {
+
+    updateStatus(
+      "Could not resume scanner: " + error.message,
+      "error"
+    );
+
+  }
+
+}
+
+
+// ==================================================
+// 10. STOP CAMERA
+// ==================================================
+
+async function stopScanner() {
+
+  if (!scanner || !scannerRunning) return;
+
+  try {
+
+    await scanner.stop();
+
+    scannerRunning = false;
+
+    awaitingSave = false;
+
+
+    document.getElementById("startBtn").disabled = false;
+
+    document.getElementById("stopBtn").disabled = true;
 
     document.getElementById("nextBtn").disabled = true;
 
-    lastScannedCode = "";
-    lastScannedFormat = "";
-    awaitingSave = false;
 
-    try {
+    updateStatus(
+      "Camera stopped successfully."
+    );
 
-      await scanner.resume();
+  } catch (error) {
 
-      updateStatus("Ready to scan the next product.", "success");
+    updateStatus(
+      "Could not stop camera: " + error.message,
+      "error"
+    );
 
-    } catch (error) {
-
-      updateStatus(
-        "Could not resume scanner: " + error.message,
-        "error"
-      );
-
-    }
   }
 
-
-  // --------------------------------------------------
-  // 10. STOP CAMERA
-  // --------------------------------------------------
-
-  async function stopScanner() {
-
-    if (!scanner || !scannerRunning) return;
-
-    try {
-
-      await scanner.stop();
-
-      scannerRunning = false;
-      awaitingSave = false;
-
-      document.getElementById("startBtn").disabled = false;
-      document.getElementById("stopBtn").disabled = true;
-      document.getElementById("nextBtn").disabled = true;
-
-      updateStatus("Camera stopped.");
-
-    } catch (error) {
-
-      updateStatus(
-        "Could not stop camera: " + error.message,
-        "error"
-      );
-
-    }
-  }
+}
 
 
-  // --------------------------------------------------
-  // 11. PAGE INITIALIZATION
-  // --------------------------------------------------
+// ==================================================
+// 11. INITIALIZE PAGE
+// ==================================================
 
-  initializeScanner();
+initializeScanner();
 
 </script>
 
