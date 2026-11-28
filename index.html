@@ -1,0 +1,555 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <title>Product Camera Scanner</title>
+
+  <!-- QR and Barcode Library -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8"></script>
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 18px;
+      font-family: Arial, sans-serif;
+      background: #f1f4f8;
+      text-align: center;
+    }
+
+    .container {
+      max-width: 480px;
+      margin: auto;
+      padding: 22px;
+      background: white;
+      border-radius: 15px;
+      box-shadow: 0 3px 15px rgba(0,0,0,0.08);
+    }
+
+    h2 {
+      color: #1d3557;
+    }
+
+    #reader {
+      width: 100%;
+      margin: 20px auto;
+      overflow: hidden;
+      border-radius: 10px;
+    }
+
+    button {
+      width: 100%;
+      padding: 15px;
+      margin: 7px 0;
+      border: none;
+      border-radius: 9px;
+      background: #1769aa;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button.stop {
+      background: #d64545;
+    }
+
+    button.next {
+      background: #16803c;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+    }
+
+    .result {
+      padding: 15px;
+      margin-top: 15px;
+      background: #edf5ff;
+      border-radius: 9px;
+      overflow-wrap: anywhere;
+      text-align: left;
+    }
+
+    #status {
+      margin-top: 15px;
+      padding: 12px;
+      background: #f1f4f8;
+      border-radius: 8px;
+      font-weight: bold;
+      overflow-wrap: anywhere;
+    }
+
+    .success {
+      color: #16803c;
+    }
+
+    .error {
+      color: #d64545;
+    }
+
+    .info {
+      color: #1769aa;
+    }
+
+    .small {
+      color: #777;
+      font-size: 12px;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+  <h2>Product QR & Barcode Scanner</h2>
+
+  <p>Scan your product identification code</p>
+
+  <div id="reader"></div>
+
+  <button id="startBtn" onclick="startScanner()">
+    Start Camera
+  </button>
+
+  <button class="next" id="nextBtn"
+          onclick="scanNext()" disabled>
+    Scan Next Product
+  </button>
+
+  <button class="stop" onclick="stopScanner()">
+    Stop Camera
+  </button>
+
+  <div class="result">
+
+    <strong>Product Code</strong>
+    <p id="productCode">Waiting for scan...</p>
+
+    <strong>Barcode Format</strong>
+    <p id="productFormat">-</p>
+
+  </div>
+
+  <div id="status" class="info">
+    Ready to connect with Apps Script
+  </div>
+
+  <p class="small">
+    Scanned product codes will be sent to your
+    Google Sheets application.
+  </p>
+
+</div>
+
+
+<script>
+
+// ======================================
+// 1. PARENT CONNECTION
+// ======================================
+
+const params = new URLSearchParams(window.location.search);
+
+const parentOrigin = params.get("parentOrigin");
+
+let validParentOrigin = "";
+
+try {
+
+  const parsedOrigin = new URL(parentOrigin);
+
+  if (parsedOrigin.protocol === "https:") {
+    validParentOrigin = parsedOrigin.origin;
+  }
+
+} catch (error) {
+
+  validParentOrigin = "";
+
+}
+
+let connected = false;
+
+if (window.opener && validParentOrigin) {
+
+  connected = true;
+
+}
+
+function updateStatus(message, type) {
+
+  const status = document.getElementById("status");
+
+  status.innerText = message;
+  status.className = type || "info";
+
+}
+
+if (!connected) {
+
+  updateStatus(
+    "Connection unavailable. Open this scanner from the main Apps Script application.",
+    "error"
+  );
+
+}
+
+
+// ======================================
+// 2. SUPPORTED FORMATS
+// ======================================
+
+const formats = [
+
+  Html5QrcodeSupportedFormats.QR_CODE,
+
+  Html5QrcodeSupportedFormats.CODE_128,
+
+  Html5QrcodeSupportedFormats.CODE_39,
+
+  Html5QrcodeSupportedFormats.CODE_93,
+
+  Html5QrcodeSupportedFormats.EAN_13,
+
+  Html5QrcodeSupportedFormats.EAN_8,
+
+  Html5QrcodeSupportedFormats.UPC_A,
+
+  Html5QrcodeSupportedFormats.UPC_E,
+
+  Html5QrcodeSupportedFormats.ITF,
+
+  Html5QrcodeSupportedFormats.CODABAR
+
+];
+
+
+// ======================================
+// 3. INITIALIZE SCANNER
+// ======================================
+
+const scanner = new Html5Qrcode("reader", {
+
+  formatsToSupport: formats,
+
+  verbose: false
+
+});
+
+let scannerRunning = false;
+
+let awaitingSave = false;
+
+
+// ======================================
+// 4. START CAMERA
+// ======================================
+
+function startScanner() {
+
+  if (!connected) {
+
+    updateStatus(
+      "Open this page from the Apps Script application.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  if (scannerRunning) return;
+
+  if (!window.Html5Qrcode) {
+
+    updateStatus(
+      "Scanner library failed to load. Check internet connection.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  updateStatus("Requesting camera permission...", "info");
+
+  document.getElementById("startBtn").disabled = true;
+
+  scanner.start(
+
+    { facingMode: "environment" },
+
+    {
+
+      fps: 10,
+
+      qrbox: function(width, height) {
+
+        return {
+
+          width: Math.floor(width * 0.85),
+
+          height: Math.floor(height * 0.45)
+
+        };
+
+      }
+
+    },
+
+    function(decodedText, decodedResult) {
+
+      if (awaitingSave) return;
+
+      awaitingSave = true;
+
+      scanner.pause(true);
+
+      const format =
+        decodedResult.result.format.formatName;
+
+      document.getElementById("productCode").innerText =
+        decodedText;
+
+      document.getElementById("productFormat").innerText =
+        format;
+
+      document.getElementById("nextBtn").disabled = true;
+
+      updateStatus(
+        "Code detected. Sending to Google Sheets...",
+        "info"
+      );
+
+      sendToParent(decodedText, format);
+
+    },
+
+    function(errorMessage) {
+
+      // Ignore normal decoding failures.
+
+    }
+
+  )
+
+  .then(function() {
+
+    scannerRunning = true;
+
+    document.getElementById("startBtn").disabled = true;
+
+    updateStatus(
+      "Camera active. Point it at a product code.",
+      "success"
+    );
+
+  })
+
+  .catch(function(error) {
+
+    scannerRunning = false;
+
+    document.getElementById("startBtn").disabled = false;
+
+    let message = error.message || String(error);
+
+    if (error.name === "NotAllowedError") {
+
+      message =
+        "Camera permission denied. Allow camera access for GitHub Pages in Chrome.";
+
+    }
+
+    else if (error.name === "NotFoundError") {
+
+      message = "No camera detected.";
+
+    }
+
+    else if (error.name === "NotReadableError") {
+
+      message = "Camera is already being used by another application.";
+
+    }
+
+    updateStatus("Camera Error: " + message, "error");
+
+  });
+
+}
+
+
+// ======================================
+// 5. SEND SCANNED DATA TO APPS SCRIPT
+// ======================================
+
+function sendToParent(code, format) {
+
+  if (!window.opener || !connected) {
+
+    awaitingSave = false;
+
+    updateStatus(
+      "Unable to connect to the main application.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  window.opener.postMessage(
+
+    {
+
+      type: "PRODUCT_SCAN",
+
+      code: code,
+
+      format: format
+
+    },
+
+    validParentOrigin
+
+  );
+
+}
+
+
+// ======================================
+// 6. RECEIVE SAVE CONFIRMATION
+// ======================================
+
+window.addEventListener("message", function(event) {
+
+  if (event.source !== window.opener) return;
+
+  if (event.origin !== validParentOrigin) return;
+
+  if (!event.data ||
+      event.data.type !== "SCAN_SAVE_RESULT") return;
+
+  awaitingSave = true;
+
+  if (event.data.success) {
+
+    updateStatus(
+      "Successfully saved to Google Sheets!",
+      "success"
+    );
+
+  }
+
+  else if (event.data.duplicate) {
+
+    updateStatus(
+      "Duplicate product code. This code was already recorded.",
+      "error"
+    );
+
+  }
+
+  else {
+
+    updateStatus(
+      "Save failed: " + (event.data.message || "Unknown error"),
+      "error"
+    );
+
+  }
+
+  document.getElementById("nextBtn").disabled = false;
+
+});
+
+
+// ======================================
+// 7. SCAN NEXT PRODUCT
+// ======================================
+
+function scanNext() {
+
+  if (!scannerRunning) return;
+
+  awaitingSave = false;
+
+  document.getElementById("nextBtn").disabled = true;
+
+  updateStatus(
+    "Ready to scan the next product.",
+    "info"
+  );
+
+  try {
+
+    scanner.resume();
+
+  }
+
+  catch(error) {
+
+    updateStatus(
+      "Unable to resume scanner: " + error.message,
+      "error"
+    );
+
+  }
+
+}
+
+
+// ======================================
+// 8. STOP CAMERA
+// ======================================
+
+function stopScanner() {
+
+  if (!scannerRunning) return;
+
+  scanner.stop()
+
+    .then(function() {
+
+      scannerRunning = false;
+
+      awaitingSave = false;
+
+      document.getElementById("startBtn").disabled = false;
+
+      document.getElementById("nextBtn").disabled = true;
+
+      updateStatus("Camera stopped.", "info");
+
+    })
+
+    .catch(function(error) {
+
+      updateStatus(
+        "Unable to stop camera: " + error.message,
+        "error"
+      );
+
+    });
+
+}
+
+</script>
+
+</body>
+</html>
