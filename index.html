@@ -6,27 +6,26 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <title>Product QR Scanner</title>
+  <title>Product QR Scanner - ZXing</title>
 
-  <!-- QR Scanner Library -->
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- ZXing Browser QR Decoder -->
+  <script src="https://unpkg.com/@zxing/browser@0.2.1/umd/zxing-browser.min.js"></script>
 
   <style>
-
     * {
       box-sizing: border-box;
     }
 
     body {
       margin: 0;
-      padding: 18px;
+      padding: 16px;
       font-family: Arial, sans-serif;
       background: #f1f3f4;
       color: #202124;
     }
 
     .container {
-      max-width: 500px;
+      max-width: 520px;
       margin: auto;
       padding: 20px;
       background: white;
@@ -49,45 +48,64 @@
       color: #856404;
     }
 
-    #reader {
-      width: 100%;
-      min-height: 250px;
-      overflow: hidden;
-      border-radius: 8px;
+    .success {
+      background: #e6f4ea !important;
+      color: #137333 !important;
     }
 
-    #zoomControl {
+    .error {
+      background: #fce8e6 !important;
+      color: #c5221f !important;
+    }
+
+    .camera-box {
+      width: 100%;
+      background: #111;
+      border-radius: 9px;
+      overflow: hidden;
+      min-height: 220px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    #cameraPreview {
+      width: 100%;
+      max-height: 380px;
+      object-fit: contain;
       display: none;
+    }
+
+    #cameraPlaceholder {
+      color: white;
+      padding: 30px;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    .section {
       margin-top: 18px;
-      padding: 14px;
+      padding: 15px;
       background: #f8f9fa;
       border-radius: 8px;
     }
 
-    #zoomSlider {
-      width: 100%;
-      margin-top: 12px;
-      cursor: pointer;
-    }
-
-    .zoom-heading {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+    .section-title {
       font-weight: bold;
+      margin-bottom: 12px;
     }
 
     .buttons {
       display: flex;
       flex-wrap: wrap;
       gap: 9px;
-      margin-top: 18px;
+      margin-top: 12px;
     }
 
     button {
       flex: 1;
-      min-width: 95px;
-      padding: 13px 8px;
+      min-width: 105px;
+      padding: 13px 9px;
       border: none;
       border-radius: 7px;
       font-size: 14px;
@@ -95,13 +113,28 @@
       cursor: pointer;
     }
 
+    button:disabled {
+      background: #bdc1c6 !important;
+      cursor: not-allowed;
+    }
+
     #startBtn {
       background: #188038;
       color: white;
     }
 
-    #nextBtn {
+    #captureBtn {
       background: #1967d2;
+      color: white;
+    }
+
+    #uploadBtn {
+      background: #6741a5;
+      color: white;
+    }
+
+    #nextBtn {
+      background: #188038;
       color: white;
     }
 
@@ -110,28 +143,47 @@
       color: white;
     }
 
-    button:disabled {
-      background: #bdc1c6 !important;
-      cursor: not-allowed;
+    select {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid #dadce0;
+      border-radius: 6px;
+      background: white;
+      font-size: 14px;
+      margin-top: 8px;
+    }
+
+    #zoomControl {
+      display: none;
+      margin-top: 14px;
+    }
+
+    #zoomSlider {
+      width: 100%;
+    }
+
+    #imagePreview {
+      width: 100%;
+      max-height: 300px;
+      object-fit: contain;
+      display: none;
+      margin-top: 12px;
+      border: 1px solid #ddd;
+      border-radius: 7px;
     }
 
     .result {
-      margin-top: 20px;
+      margin-top: 18px;
       padding: 15px;
       background: #f8f9fa;
       border-radius: 8px;
     }
 
-    .result p {
-      margin: 8px 0;
-      overflow-wrap: anywhere;
-    }
-
     .result-value {
-      font-size: 15px;
+      overflow-wrap: anywhere;
       font-weight: bold;
       color: #1967d2;
-      overflow-wrap: anywhere;
+      font-size: 15px;
     }
 
     #status {
@@ -144,23 +196,16 @@
       overflow-wrap: anywhere;
     }
 
-    .success {
-      background: #e6f4ea !important;
-      color: #137333 !important;
-    }
-
-    .error {
-      background: #fce8e6 !important;
-      color: #c5221f !important;
-    }
-
     .small {
-      margin-top: 18px;
-      text-align: center;
-      font-size: 12px;
       color: #777;
+      font-size: 12px;
+      text-align: center;
+      margin-top: 16px;
     }
 
+    input[type="file"] {
+      display: none;
+    }
   </style>
 
 </head>
@@ -171,110 +216,179 @@
 
   <h2>Product QR Scanner</h2>
 
-  <!-- Connection Status -->
+  <!-- CONNECTION STATUS -->
 
   <div id="connectionStatus">
-    Checking connection...
+    Checking application connection...
   </div>
 
 
-  <!-- Camera Display -->
+  <!-- CAMERA SECTION -->
 
-  <div id="reader"></div>
+  <div class="section">
 
+    <div class="section-title">
+      1. Camera Scanner
+    </div>
 
-  <!-- Zoom Control -->
+    <div class="camera-box">
 
-  <div id="zoomControl">
+      <video
+        id="cameraPreview"
+        autoplay
+        playsinline
+        muted>
+      </video>
 
-    <div class="zoom-heading">
-
-      <label for="zoomSlider">
-        Camera Zoom
-      </label>
-
-      <span id="zoomValue">1.0x</span>
+      <div id="cameraPlaceholder">
+        Camera preview will appear here
+      </div>
 
     </div>
 
-    <input
-      type="range"
-      id="zoomSlider"
-      min="1"
-      max="4"
-      step="0.1"
-      value="1"
-      oninput="changeZoom(this.value)"
-    >
 
-    <p style="font-size:12px;color:#666;margin-bottom:0;">
-      Adjust zoom to scan smaller QR codes. Availability depends on your camera.
+    <!-- CAMERA SELECTION -->
+
+    <label for="cameraSelect">
+      <strong>Select Camera</strong>
+    </label>
+
+    <select id="cameraSelect">
+      <option value="">Automatic rear camera selection</option>
+    </select>
+
+
+    <!-- ZOOM -->
+
+    <div id="zoomControl">
+
+      <label for="zoomSlider">
+        <strong>Camera Zoom:</strong>
+        <span id="zoomValue">1x</span>
+      </label>
+
+      <input
+        type="range"
+        id="zoomSlider"
+        min="1"
+        max="4"
+        step="0.1"
+        value="1"
+        oninput="changeZoom(this.value)"
+      >
+
+    </div>
+
+
+    <div class="buttons">
+
+      <button
+        id="startBtn"
+        onclick="startCamera()">
+        Start Camera
+      </button>
+
+      <button
+        id="captureBtn"
+        onclick="captureAndDecode()"
+        disabled>
+        Capture & Decode
+      </button>
+
+      <button
+        id="stopBtn"
+        onclick="stopCamera()"
+        disabled>
+        Stop Camera
+      </button>
+
+    </div>
+
+  </div>
+
+
+  <!-- IMAGE UPLOAD SECTION -->
+
+  <div class="section">
+
+    <div class="section-title">
+      2. Upload QR Image
+    </div>
+
+    <p style="font-size:13px;color:#666;">
+      Select a photograph or image containing your product QR code.
     </p>
 
-  </div>
-
-
-  <!-- Buttons -->
-
-  <div class="buttons">
-
-    <button
-      id="startBtn"
-      onclick="startScanner()">
-      Start Camera
-    </button>
+    <input
+      type="file"
+      id="imageInput"
+      accept="image/*"
+      onchange="handleImageUpload(event)"
+    >
 
     <button
-      id="nextBtn"
-      onclick="scanNext()"
-      disabled>
-      Scan Next
+      id="uploadBtn"
+      onclick="document.getElementById('imageInput').click()">
+      Upload QR Image
     </button>
 
-    <button
-      id="stopBtn"
-      onclick="stopScanner()"
-      disabled>
-      Stop Camera
-    </button>
+    <img id="imagePreview" alt="Selected QR image">
 
   </div>
 
 
-  <!-- Scan Result -->
+  <!-- RESULT SECTION -->
 
   <div class="result">
 
-    <p><strong>Product QR Code:</strong></p>
+    <strong>Decoded QR Content:</strong>
 
     <p id="productCode" class="result-value">
       Not scanned
     </p>
 
-    <p><strong>Format:</strong></p>
+    <strong>Format:</strong>
 
     <p id="productFormat">
       Not available
     </p>
 
-    <p><strong>Mode:</strong></p>
+    <strong>Decoding Engine:</strong>
+
+    <p>ZXing Browser - QR Code Reader</p>
+
+    <strong>Mode:</strong>
 
     <p id="scanMode">
-      Checking...
+      Standalone testing
     </p>
 
   </div>
 
 
-  <!-- Status -->
+  <!-- ACTION BUTTONS -->
+
+  <div class="buttons">
+
+    <button
+      id="nextBtn"
+      onclick="resetForNextScan()"
+      disabled>
+      Scan Next
+    </button>
+
+  </div>
+
+
+  <!-- STATUS -->
 
   <div id="status">
-    Initializing scanner...
+    Initializing ZXing decoder...
   </div>
 
 
   <p class="small">
-    Allow camera permission when Chrome requests it.
+    Camera access requires HTTPS and browser permission.
   </p>
 
 </div>
@@ -283,7 +397,7 @@
 <script>
 
 // ==================================================
-// 1. CONNECTION CONFIGURATION
+// 1. APPLICATION CONNECTION
 // ==================================================
 
 const params = new URLSearchParams(window.location.search);
@@ -321,9 +435,6 @@ const connected = !!(
 const connectionStatus =
   document.getElementById("connectionStatus");
 
-const scanMode =
-  document.getElementById("scanMode");
-
 
 if (connected) {
 
@@ -332,16 +443,13 @@ if (connected) {
 
   connectionStatus.className = "success";
 
-  scanMode.textContent =
+  document.getElementById("scanMode").textContent =
     "Apps Script Connected";
 
 } else {
 
   connectionStatus.textContent =
     "Standalone Testing Mode";
-
-  scanMode.textContent =
-    "Local Camera Testing";
 
 }
 
@@ -350,19 +458,19 @@ if (connected) {
 // 2. GLOBAL VARIABLES
 // ==================================================
 
-let scanner = null;
+let codeReader = null;
 
-let scannerRunning = false;
+let cameraStream = null;
+
+let cameraTrack = null;
+
+let zoomSupported = false;
 
 let awaitingSave = false;
 
 let lastScannedCode = "";
 
-let zoomFeature = null;
-
-let minimumZoom = 1;
-
-let maximumZoom = 1;
+let selectedImageURL = null;
 
 
 // ==================================================
@@ -381,70 +489,328 @@ function updateStatus(message, type = "") {
 
 
 // ==================================================
-// 4. INITIALIZE QR SCANNER
+// 4. INITIALIZE ZXING
 // ==================================================
 
 function initializeScanner() {
 
-  if (typeof Html5Qrcode === "undefined") {
+  if (
+    typeof ZXingBrowser === "undefined" ||
+    !ZXingBrowser.BrowserQRCodeReader
+  ) {
 
     updateStatus(
-      "Scanner library failed to load. Check internet connection.",
+      "ZXing library failed to load. Check internet connection.",
       "error"
     );
 
     document.getElementById("startBtn").disabled = true;
-
-    return;
-  }
-
-  if (typeof Html5QrcodeSupportedFormats === "undefined") {
-
-    updateStatus(
-      "QR format library unavailable.",
-      "error"
-    );
-
-    document.getElementById("startBtn").disabled = true;
+    document.getElementById("uploadBtn").disabled = true;
 
     return;
   }
 
   try {
 
-    scanner = new Html5Qrcode(
+    codeReader = new ZXingBrowser.BrowserQRCodeReader();
 
-      "reader",
+    updateStatus(
+      "ZXing QR decoder initialized successfully.",
+      "success"
+    );
 
-      {
+  } catch (error) {
 
-        formatsToSupport: [
-          Html5QrcodeSupportedFormats.QR_CODE
-        ],
+    updateStatus(
+      "ZXing initialization error: " + error.message,
+      "error"
+    );
 
-        verbose: false,
+  }
 
-        experimentalFeatures: {
-          useBarCodeDetectorIfSupported: false
+}
+
+
+// ==================================================
+// 5. CAMERA ENUMERATION
+// ==================================================
+
+async function loadCameras() {
+
+  try {
+
+    const devices =
+      await navigator.mediaDevices.enumerateDevices();
+
+    const cameras = devices.filter(
+      device => device.kind === "videoinput"
+    );
+
+    const select = document.getElementById("cameraSelect");
+
+    select.innerHTML = "";
+
+    if (cameras.length === 0) {
+
+      select.innerHTML =
+        '<option value="">No cameras found</option>';
+
+      return cameras;
+
+    }
+
+    cameras.forEach(camera => {
+
+      const option = document.createElement("option");
+
+      option.value = camera.deviceId;
+
+      option.textContent =
+        camera.label || "Camera " + (select.length + 1);
+
+      select.appendChild(option);
+
+    });
+
+
+    // Prefer rear camera
+
+    const rearCamera = cameras.find(camera =>
+      /back|rear|environment|world|facing back/i.test(camera.label)
+    );
+
+    if (rearCamera) {
+
+      select.value = rearCamera.deviceId;
+
+    }
+
+    return cameras;
+
+  } catch (error) {
+
+    console.log("Camera enumeration:", error);
+
+    return [];
+
+  }
+
+}
+
+
+// ==================================================
+// 6. START REAR CAMERA
+// ==================================================
+
+async function startCamera() {
+
+  if (!codeReader) {
+
+    updateStatus(
+      "ZXing is not initialized. Refresh the page.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  if (!navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia) {
+
+    updateStatus(
+      "Camera access is not supported in this browser.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  if (cameraStream) {
+
+    updateStatus("Camera is already running.");
+
+    return;
+
+  }
+
+
+  document.getElementById("startBtn").disabled = true;
+
+  updateStatus("Requesting rear camera access...");
+
+
+  try {
+
+    let cameras = [];
+
+    let selectedId =
+      document.getElementById("cameraSelect").value;
+
+
+    // First request permission with rear camera preference
+
+    let constraints = {
+
+      audio: false,
+
+      video: {
+
+        facingMode: {
+          ideal: "environment"
+        },
+
+        width: {
+          ideal: 1920
+        },
+
+        height: {
+          ideal: 1080
         }
 
       }
 
+    };
+
+
+    cameraStream =
+      await navigator.mediaDevices.getUserMedia(constraints);
+
+
+    // Camera labels become available after permission
+
+    cameras = await loadCameras();
+
+
+    // Identify actual rear camera
+
+    const rearCamera = cameras.find(camera =>
+      /back|rear|environment|world|facing back/i.test(camera.label)
     );
 
+
+    // If the initial stream is not the rear camera,
+    // explicitly request the identified rear camera.
+
+    const currentTrack =
+      cameraStream.getVideoTracks()[0];
+
+    const currentLabel =
+      currentTrack.label || "";
+
+    if (
+      rearCamera &&
+      !/back|rear|environment|world|facing back/i.test(currentLabel)
+    ) {
+
+      cameraStream.getTracks().forEach(track => track.stop());
+
+      cameraStream = null;
+
+      cameraStream =
+        await navigator.mediaDevices.getUserMedia({
+
+          audio: false,
+
+          video: {
+
+            deviceId: {
+              exact: rearCamera.deviceId
+            },
+
+            width: {
+              ideal: 1920
+            },
+
+            height: {
+              ideal: 1080
+            }
+
+          }
+
+        });
+
+      document.getElementById("cameraSelect").value =
+        rearCamera.deviceId;
+
+    }
+
+    // If a camera was explicitly selected by the user,
+    // use that camera instead of automatic selection.
+
+    else if (selectedId && !rearCamera) {
+
+      cameraStream.getTracks().forEach(track => track.stop());
+
+      cameraStream = null;
+
+      cameraStream =
+        await navigator.mediaDevices.getUserMedia({
+
+          audio: false,
+
+          video: {
+
+            deviceId: {
+              exact: selectedId
+            }
+
+          }
+
+        });
+
+    }
+
+
+    cameraTrack =
+      cameraStream.getVideoTracks()[0];
+
+
+    const video =
+      document.getElementById("cameraPreview");
+
+    video.srcObject = cameraStream;
+
+    video.style.display = "block";
+
+    document.getElementById("cameraPlaceholder").style.display =
+      "none";
+
+
+    await video.play();
+
+
+    document.getElementById("captureBtn").disabled = false;
+
+    document.getElementById("stopBtn").disabled = false;
+
+
+    initializeZoom();
+
+
     updateStatus(
-      "QR scanner initialized successfully.",
+      "Camera started: " + cameraTrack.label,
       "success"
     );
 
+
   } catch (error) {
 
+    if (cameraStream) {
+
+      cameraStream.getTracks().forEach(track => track.stop());
+
+      cameraStream = null;
+
+    }
+
+    document.getElementById("startBtn").disabled = false;
+
     updateStatus(
-      "Scanner initialization error: " + error.message,
+      "Camera error: " + error.message,
       "error"
     );
-
-    document.getElementById("startBtn").disabled = true;
 
   }
 
@@ -452,105 +818,84 @@ function initializeScanner() {
 
 
 // ==================================================
-// 5. CAMERA ZOOM INITIALIZATION
+// 7. CAMERA ZOOM
 // ==================================================
 
-async function initializeZoom() {
+function initializeZoom() {
 
   try {
 
     const capabilities =
-      scanner.getRunningTrackCameraCapabilities();
+      cameraTrack.getCapabilities();
 
-    zoomFeature = capabilities.zoomFeature();
+    const zoomControl =
+      document.getElementById("zoomControl");
 
-    if (!zoomFeature || !zoomFeature.isSupported()) {
+    if (!capabilities.zoom) {
 
-      document.getElementById("zoomControl").style.display =
-        "none";
+      zoomSupported = false;
 
-      updateStatus(
-        "Camera started. Hardware zoom is not supported on this device.",
-        "success"
-      );
+      zoomControl.style.display = "none";
 
       return;
+
     }
 
-
-    minimumZoom = zoomFeature.min();
-
-    maximumZoom = zoomFeature.max();
-
+    zoomSupported = true;
 
     const slider =
       document.getElementById("zoomSlider");
 
-    slider.min = minimumZoom;
+    slider.min = capabilities.zoom.min;
 
-    slider.max = maximumZoom;
+    slider.max = capabilities.zoom.max;
 
-    slider.step = zoomFeature.step() || 0.1;
-
+    slider.step = capabilities.zoom.step || 0.1;
 
     const initialZoom = Math.min(
-      maximumZoom,
-      Math.max(minimumZoom, 2)
+      capabilities.zoom.max,
+      Math.max(capabilities.zoom.min, 2)
     );
-
 
     slider.value = initialZoom;
 
+    changeZoom(initialZoom);
 
-    await zoomFeature.apply(initialZoom);
-
-
-    document.getElementById("zoomValue").textContent =
-      initialZoom.toFixed(1) + "x";
-
-
-    document.getElementById("zoomControl").style.display =
-      "block";
-
-
-    updateStatus(
-      "Camera ready. Zoom is available.",
-      "success"
-    );
+    zoomControl.style.display = "block";
 
   } catch (error) {
 
-    console.log("Zoom initialization error:", error);
+    console.log("Zoom unavailable:", error);
 
-    document.getElementById("zoomControl").style.display =
-      "none";
+    zoomSupported = false;
 
   }
 
 }
 
 
-// ==================================================
-// 6. CHANGE CAMERA ZOOM
-// ==================================================
-
 async function changeZoom(value) {
 
-  if (!zoomFeature) return;
+  if (!cameraTrack || !zoomSupported) return;
 
   try {
 
-    await zoomFeature.apply(Number(value));
+    await cameraTrack.applyConstraints({
+
+      advanced: [
+        {
+          zoom: Number(value)
+        }
+      ]
+
+    });
 
     document.getElementById("zoomValue").textContent =
       Number(value).toFixed(1) + "x";
 
   } catch (error) {
 
-    updateStatus(
-      "Unable to adjust zoom: " + error.message,
-      "error"
-    );
+    console.log("Zoom error:", error);
 
   }
 
@@ -558,101 +903,234 @@ async function changeZoom(value) {
 
 
 // ==================================================
-// 7. START CAMERA
+// 8. CAPTURE CAMERA IMAGE AND DECODE
 // ==================================================
 
-async function startScanner() {
+async function captureAndDecode() {
 
-  if (!scanner) {
-    updateStatus("Scanner not initialized.", "error");
+  if (!cameraStream) {
+
+    updateStatus(
+      "Start the camera first.",
+      "error"
+    );
+
     return;
+
   }
 
-  if (scannerRunning) return;
 
-  document.getElementById("startBtn").disabled = true;
+  const video =
+    document.getElementById("cameraPreview");
 
-  updateStatus("Searching for rear camera...");
+
+  if (!video.videoWidth || !video.videoHeight) {
+
+    updateStatus(
+      "Camera image is not ready yet.",
+      "error"
+    );
+
+    return;
+
+  }
+
+
+  updateStatus("Capturing camera image...");
+
 
   try {
 
-    const cameras = await Html5Qrcode.getCameras();
+    const canvas = document.createElement("canvas");
 
-    if (!cameras || cameras.length === 0) {
-      throw new Error("No cameras detected.");
-    }
+    canvas.width = video.videoWidth;
 
-    console.log("Available cameras:", cameras);
+    canvas.height = video.videoHeight;
 
-    // Find rear camera using camera labels
-    let selectedCamera = cameras.find(camera =>
-      /back|rear|environment|world|main|0, facing back/i.test(camera.label)
+    const context = canvas.getContext("2d");
+
+    context.drawImage(
+      video,
+      0,
+      0,
+      canvas.width,
+      canvas.height
     );
 
-    // If no rear camera is identified, do not silently select the front camera
-    if (!selectedCamera) {
-
-      updateStatus(
-        "Rear camera not identified. Available cameras: " +
-        cameras.map(camera => camera.label || camera.id).join(" | "),
-        "error"
-      );
-
-      document.getElementById("startBtn").disabled = false;
-      return;
-    }
 
     updateStatus(
-      "Starting rear camera: " + selectedCamera.label
+      "Image captured. ZXing is decoding the QR code..."
     );
 
-    await scanner.start(
-      selectedCamera.id,
-      {
-        fps: 15,
-        disableFlip: false,
-        videoConstraints: {
-          width: { ideal: 1920 },
-          height: { ideal: 1080 }
-        }
-      },
-      onScanSuccess,
-      function(errorMessage) {
-        // Ignore unsuccessful frame reads
-      }
-    );
 
-    scannerRunning = true;
+    await decodeCanvas(canvas);
 
-    document.getElementById("stopBtn").disabled = false;
-
-    await initializeZoom();
-
-    updateStatus(
-      "Rear camera started successfully.",
-      "success"
-    );
 
   } catch (error) {
 
-    scannerRunning = false;
-
-    document.getElementById("startBtn").disabled = false;
-
     updateStatus(
-      "Camera error: " + (error.message || error),
+      "Image capture error: " + error.message,
       "error"
     );
 
   }
+
 }
 
 
 // ==================================================
-// 8. QR DETECTION
+// 9. UPLOAD QR IMAGE
 // ==================================================
 
-async function onScanSuccess(decodedText, decodedResult) {
+async function handleImageUpload(event) {
+
+  const file = event.target.files[0];
+
+  if (!file) return;
+
+
+  if (!file.type.startsWith("image/")) {
+
+    updateStatus(
+      "Please select a valid image.",
+      "error"
+    );
+
+    return;
+
+  }
+
+
+  if (selectedImageURL) {
+
+    URL.revokeObjectURL(selectedImageURL);
+
+  }
+
+
+  selectedImageURL = URL.createObjectURL(file);
+
+
+  const image =
+    document.getElementById("imagePreview");
+
+
+  image.src = selectedImageURL;
+
+  image.style.display = "block";
+
+
+  image.onload = async function() {
+
+    updateStatus(
+      "Image loaded. ZXing is decoding..."
+    );
+
+    try {
+
+      const result =
+        await codeReader.decodeFromImageElement(image);
+
+      handleDecodedResult(result.getText());
+
+    } catch (error) {
+
+      updateStatus(
+        "QR code not detected in this image. Try a clearer image or crop closer to the QR code.",
+        "error"
+      );
+
+      console.log("ZXing image decoding error:", error);
+
+    }
+
+  };
+
+
+  image.onerror = function() {
+
+    updateStatus(
+      "Unable to load the selected image.",
+      "error"
+    );
+
+  };
+
+}
+
+
+// ==================================================
+// 10. DECODE CAMERA CANVAS
+// ==================================================
+
+async function decodeCanvas(canvas) {
+
+  try {
+
+    const result =
+      codeReader.decodeFromCanvas(canvas);
+
+    handleDecodedResult(result.getText());
+
+  } catch (error) {
+
+    console.log("First decode attempt:", error);
+
+    // Retry with enlarged image for small QR codes
+
+    try {
+
+      const enlargedCanvas =
+        document.createElement("canvas");
+
+      const scale = 2;
+
+      enlargedCanvas.width =
+        canvas.width * scale;
+
+      enlargedCanvas.height =
+        canvas.height * scale;
+
+      const context =
+        enlargedCanvas.getContext("2d");
+
+      context.imageSmoothingEnabled = false;
+
+      context.drawImage(
+        canvas,
+        0,
+        0,
+        enlargedCanvas.width,
+        enlargedCanvas.height
+      );
+
+
+      const result =
+        codeReader.decodeFromCanvas(enlargedCanvas);
+
+      handleDecodedResult(result.getText());
+
+    } catch (secondError) {
+
+      updateStatus(
+        "QR not detected. Increase zoom, improve focus, or move closer to the QR code.",
+        "error"
+      );
+
+      console.log("Second decode attempt:", secondError);
+
+    }
+
+  }
+
+}
+
+
+// ==================================================
+// 11. HANDLE DECODED QR
+// ==================================================
+
+function handleDecodedResult(decodedText) {
 
   if (awaitingSave) return;
 
@@ -668,21 +1146,10 @@ async function onScanSuccess(decodedText, decodedResult) {
     "QR_CODE";
 
 
-  try {
-
-    await scanner.pause(true);
-
-  } catch (error) {
-
-    console.log("Pause error:", error);
-
-  }
-
-
   if (connected) {
 
     updateStatus(
-      "QR detected. Sending to main application..."
+      "QR detected. Sending data to Apps Script..."
     );
 
     sendToParent(decodedText, "QR_CODE");
@@ -694,15 +1161,16 @@ async function onScanSuccess(decodedText, decodedResult) {
       "success"
     );
 
-    document.getElementById("nextBtn").disabled = false;
-
   }
+
+
+  document.getElementById("nextBtn").disabled = false;
 
 }
 
 
 // ==================================================
-// 9. SEND DATA TO APPS SCRIPT
+// 12. SEND DATA TO APPS SCRIPT
 // ==================================================
 
 function sendToParent(code, format) {
@@ -710,23 +1178,27 @@ function sendToParent(code, format) {
   if (!connected) {
 
     updateStatus(
-      "Apps Script connection unavailable.",
+      "No Apps Script connection. QR is displayed locally.",
       "error"
     );
 
-    document.getElementById("nextBtn").disabled = false;
-
     return;
+
   }
+
 
   try {
 
     window.opener.postMessage(
 
       {
+
         type: "PRODUCT_SCAN",
+
         code: code,
+
         format: format
+
       },
 
       validParentOrigin
@@ -736,11 +1208,9 @@ function sendToParent(code, format) {
   } catch (error) {
 
     updateStatus(
-      "Could not send data: " + error.message,
+      "Could not send QR data: " + error.message,
       "error"
     );
-
-    document.getElementById("nextBtn").disabled = false;
 
   }
 
@@ -748,7 +1218,7 @@ function sendToParent(code, format) {
 
 
 // ==================================================
-// 10. RECEIVE RESPONSE FROM APPS SCRIPT
+// 13. RECEIVE SAVE RESULT
 // ==================================================
 
 window.addEventListener("message", function(event) {
@@ -763,7 +1233,9 @@ window.addEventListener("message", function(event) {
     !event.data ||
     event.data.type !== "SCAN_SAVE_RESULT"
   ) {
+
     return;
+
   }
 
 
@@ -773,7 +1245,7 @@ window.addEventListener("message", function(event) {
   if (result.success) {
 
     updateStatus(
-      result.message || "Product successfully saved.",
+      result.message || "Product saved successfully.",
       "success"
     );
 
@@ -786,27 +1258,18 @@ window.addEventListener("message", function(event) {
 
   }
 
-
-  document.getElementById("nextBtn").disabled = false;
-
 });
 
 
 // ==================================================
-// 11. SCAN NEXT QR CODE
+// 14. RESET FOR NEXT SCAN
 // ==================================================
 
-async function scanNext() {
+function resetForNextScan() {
 
-  if (!scanner || !scannerRunning) {
+  awaitingSave = false;
 
-    updateStatus(
-      "Start the camera first.",
-      "error"
-    );
-
-    return;
-  }
+  lastScannedCode = "";
 
 
   document.getElementById("productCode").textContent =
@@ -815,83 +1278,68 @@ async function scanNext() {
   document.getElementById("productFormat").textContent =
     "Not available";
 
-
   document.getElementById("nextBtn").disabled = true;
 
 
-  lastScannedCode = "";
-
-  awaitingSave = false;
-
-
-  try {
-
-    await scanner.resume();
-
-    updateStatus(
-      "Ready to scan the next QR code.",
-      "success"
-    );
-
-  } catch (error) {
-
-    updateStatus(
-      "Could not resume scanner: " + error.message,
-      "error"
-    );
-
-  }
+  updateStatus(
+    "Ready for the next QR code.",
+    "success"
+  );
 
 }
 
 
 // ==================================================
-// 12. STOP CAMERA
+// 15. STOP CAMERA
 // ==================================================
 
-async function stopScanner() {
+function stopCamera() {
 
-  if (!scanner || !scannerRunning) return;
+  if (cameraStream) {
 
-  try {
+    cameraStream.getTracks().forEach(track => track.stop());
 
-    await scanner.stop();
-
-    scannerRunning = false;
-
-    awaitingSave = false;
-
-    zoomFeature = null;
-
-
-    document.getElementById("startBtn").disabled = false;
-
-    document.getElementById("stopBtn").disabled = true;
-
-    document.getElementById("nextBtn").disabled = true;
-
-    document.getElementById("zoomControl").style.display =
-      "none";
-
-
-    updateStatus(
-      "Camera stopped successfully."
-    );
-
-  } catch (error) {
-
-    updateStatus(
-      "Could not stop camera: " + error.message,
-      "error"
-    );
+    cameraStream = null;
 
   }
+
+  cameraTrack = null;
+
+  zoomSupported = false;
+
+
+  const video =
+    document.getElementById("cameraPreview");
+
+  video.pause();
+
+  video.srcObject = null;
+
+  video.style.display = "none";
+
+
+  document.getElementById("cameraPlaceholder").style.display =
+    "block";
+
+  document.getElementById("startBtn").disabled = false;
+
+  document.getElementById("captureBtn").disabled = true;
+
+  document.getElementById("stopBtn").disabled = true;
+
+  document.getElementById("zoomControl").style.display =
+    "none";
+
+
+  updateStatus(
+    "Camera stopped successfully."
+  );
 
 }
 
 
 // ==================================================
-// 13. PAGE INITIALIZATION
+// 16. PAGE INITIALIZATION
 // ==================================================
 
 initializeScanner();
